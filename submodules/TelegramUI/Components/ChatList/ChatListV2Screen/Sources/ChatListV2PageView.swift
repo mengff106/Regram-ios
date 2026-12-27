@@ -314,7 +314,49 @@ final class ChatListV2PageView: UIView {
         }
     }
 
+    // MARK: Regram — SmoothScroll v1：列表在动（拖拽/惯性飞行/减速）期间数据更新停在门口，
+    // 停稳（或 2 秒宽限）后再应用；滚动中重排 CoreList 窗口与重烘焙在飞轨迹是主线程长回合的来源。
+    private var motionDeferredUpdate: ChatListV2PageUpdate?
+    private var motionDeferredSince: CFTimeInterval = 0.0
+    private var motionDeferredFlushTimer: Foundation.Timer?
+
     private func apply(_ update: ChatListV2PageUpdate) {
+        if self.listView.isMoving {
+            self.motionDeferredUpdate = update
+            if self.motionDeferredSince == 0.0 {
+                self.motionDeferredSince = CACurrentMediaTime()
+            }
+            self.scheduleMotionDeferredFlush()
+            return
+        }
+        self.applyNow(update)
+    }
+
+    private func scheduleMotionDeferredFlush() {
+        if self.motionDeferredFlushTimer != nil {
+            return
+        }
+        let timer = Foundation.Timer(timeInterval: 0.1, repeats: false, block: { [weak self] _ in
+            guard let self else {
+                return
+            }
+            self.motionDeferredFlushTimer = nil
+            guard let update = self.motionDeferredUpdate else {
+                return
+            }
+            if self.listView.isMoving && CACurrentMediaTime() - self.motionDeferredSince <= 2.0 {
+                self.scheduleMotionDeferredFlush()
+                return
+            }
+            self.motionDeferredUpdate = nil
+            self.motionDeferredSince = 0.0
+            self.applyNow(update)
+        })
+        self.motionDeferredFlushTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func applyNow(_ update: ChatListV2PageUpdate) {
         self.updateRevision += 1
         guard let layout = self.layout else {
             return
