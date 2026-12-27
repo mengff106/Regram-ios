@@ -1,0 +1,19 @@
+name: runner-probes
+on: workflow_dispatch
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+    - run: echo ok
+  macos26:
+    runs-on: macos-26
+    steps:
+    - run: sw_vers; uname -m; xcodebuild -version; xcode-select -p; ls /Applications | grep -i xcode
+  xcode27:
+    runs-on: xcode-27
+    steps:
+    - run: xcodebuild -version
+  xcode27xlarge:
+    runs-on: xcode-27-xlarge
+    steps:
+    - run: xcodebuild -version
